@@ -137,7 +137,7 @@ def md_link(label, url):
 
 def split_source(s):
     """Split a source that starts with a web address into (url, trailing text); the text may be empty."""
-    m = re.match(r"(https?://[^\s;,]+)[;,]?\s*(.*)$", str(s or "").strip(), re.I | re.S)
+    m = re.match(r"(https?://\S+?)[;,]?(?:\s+|$)(.*)$", str(s or "").strip(), re.I | re.S)
     return (m.group(1), m.group(2).strip()) if m else ("", str(s or ""))
 
 

@@ -103,7 +103,7 @@ def serial_verdict(text, serial):
     if any(hit for _, hit in rules if hit):
         return "covered", "; ".join(c for c, hit in rules if hit)
     date_condition = re.search(
-        r"\b(?:manufactured|made|built|produced)\b[^.;]{0,60}?\b(?:19|20)\d{2}\b"
+        r"\b(?:manufactured|made|built|produced)\b(?:[^.;]|\b(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\.){0,60}?\b(?:19|20)\d{2}\b"
         r"|\b(?:date codes?|manufactur(?:e|ing) dates?)\b", t, re.I)
     if all(hit is False for _, hit in rules) and date_condition:
         return "unclear", "; ".join(c for c, _ in rules) + "; " + date_condition.group(0)

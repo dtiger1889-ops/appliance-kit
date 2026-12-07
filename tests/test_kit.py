@@ -95,6 +95,27 @@ def test_recall_unparseable_is_unclear():
     assert recall_check.serial_verdict("Units made in spring 2004 are affected.", "DF123456A")[0] == "unclear"
 
 
+@pytest.mark.parametrize("text", [
+    "serial letters VF; also units manufactured before Jan. 2004",
+    "serial letters VF; also units manufactured before January 2004",
+])
+def test_recall_date_condition_after_month_abbreviation_is_unclear(text):
+    assert recall_check.serial_verdict(text, "DF123456")[0] == "unclear"
+
+
+@pytest.mark.parametrize("src,expected", [
+    ("https://example.com/manual.pdf?models=ABC123,ABC124 p. 4", ("https://example.com/manual.pdf?models=ABC123,ABC124", "p. 4")),
+    ("https://example.com/m.pdf, p. 4", ("https://example.com/m.pdf", "p. 4")),
+    ("https://example.com/m.pdf; p. 4", ("https://example.com/m.pdf", "p. 4")),
+    ("https://example.com/m.pdf", ("https://example.com/m.pdf", "")),
+    ("https://example.com/m.pdf,", ("https://example.com/m.pdf", "")),
+    ("label photo", ("", "label photo")),
+])
+def test_split_source_keeps_commas_inside_urls(src, expected):
+    import build_kit
+    assert build_kit.split_source(src) == expected
+
+
 def test_manual_check_rejects_a_different_model_sharing_a_prefix():
     import fetch_manual
     pats = fetch_manual.model_patterns("GSD5560G00SS")
