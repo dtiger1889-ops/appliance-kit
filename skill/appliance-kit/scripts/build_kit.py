@@ -20,6 +20,7 @@ Three commands:
 """
 import argparse
 import datetime as dt
+import filecmp
 import html
 import json
 import os
@@ -48,11 +49,22 @@ def cmd_init(a):
         os.makedirs(os.path.join(kit, sub), exist_ok=True)
     copied = []
     for p in a.photo or []:
-        dst = os.path.join(kit, "label", os.path.basename(p))
-        if os.path.abspath(p) != os.path.abspath(dst):
-            shutil.copy2(p, dst)
-        copied.append(os.path.relpath(dst, kit).replace(os.sep, "/"))
+        rel = os.path.relpath(copy_photo(p, os.path.join(kit, "label")), kit).replace(os.sep, "/")
+        if rel not in copied:
+            copied.append(rel)
     print(json.dumps({"kit_dir": kit, "root": root, "photos": copied}))
+
+
+def copy_photo(src, folder):
+    """Copy a photo in without replacing a different one of the same name (photo.jpg -> photo 2.jpg)."""
+    name, ext = os.path.splitext(os.path.basename(src))
+    dst, n = os.path.join(folder, name + ext), 1
+    while os.path.exists(dst) and not os.path.samefile(src, dst) and not filecmp.cmp(src, dst, shallow=False):
+        n += 1
+        dst = os.path.join(folder, f"{name} {n}{ext}")
+    if not os.path.exists(dst):
+        shutil.copy2(src, dst)
+    return dst
 
 
 # ---------------------------------------------------------------- rendering
@@ -96,6 +108,17 @@ def auto_missing(kit, k):
     return k.get("missing", []) + found
 
 
+def recall_line(rc):
+    """The recall sentence; a covered verdict always gets one, even when the agent wrote no summary."""
+    if rc.get("summary"):
+        return rc["summary"]
+    if rc.get("verdict") == "covered":
+        url = rc.get("url") or next((r.get("url") for r in rc.get("recalls") or []
+                                     if r.get("serial_verdict") == "covered" and r.get("url")), None)
+        return f"This unit is covered by a safety recall. Read the notice and what to do: {url or 'cpsc.gov/Recalls'}."
+    return ""
+
+
 def facts_rows(k):
     rows = [(f.get("field", ""), f.get("value", ""), f.get("confidence", "")) for f in k.get("label", {}).get("fields", [])]
     if not rows:
@@ -110,6 +133,64 @@ def is_url(s):
 
 def md_link(label, url):
     return f"[{label}]({url})" if url else label
+
+
+def split_source(s):
+    """Split a source that starts with a web address into (url, trailing text); the text may be empty."""
+    m = re.match(r"(https?://[^\s;,]+)[;,]?\s*(.*)$", str(s or "").strip(), re.I | re.S)
+    return (m.group(1), m.group(2).strip()) if m else ("", str(s or ""))
+
+
+def money(v):
+    if isinstance(v, bool):
+        return ""
+    if isinstance(v, (int, float)):
+        return f"${v:,.2f}".replace(".00", "")
+    return str(v or "").strip()
+
+
+def ownership_lines(kit, o):
+    """The person's own records: how they got it, when, the price, the receipt, any home warranty.
+
+    Only what the person said is shown. "Came with the home" or "unknown" is a full answer, and
+    nothing here ever joins the Missing list.
+    """
+    if not isinstance(o, dict) or not any(str(v).strip() for v in o.values() if v is not None):
+        return []
+    how = str(o.get("how") or "").strip().lower()
+    date = str(o.get("date") or "").strip()
+    when = f", {date}" if date else ""
+    L = []
+    if "came with" in how or how in ("with the home", "inherited"):
+        if str(o.get("receipt") or "").strip() or money(o.get("price")):
+            L.append(f"- **Came with the home**{when}.")
+        else:
+            L.append(f"- **Came with the home**{when}. There's no receipt or price of your own, and that's fine: "
+                     "the label photos and serial number in this folder are your record of what it is.")
+    elif how.startswith("bought") or (not how and (date or o.get("price") or o.get("from"))):
+        L.append(f"- **Bought:** {date or 'date not known'}" + (f", from {o['from']}" if o.get("from") else ""))
+    elif how.startswith("gift"):
+        L.append(f"- **A gift**{when}.")
+    elif how:
+        L.append(f"- **How you got it:** {'not known' if how == 'unknown' else o['how']}{when}.")
+    if money(o.get("price")):
+        L.append(f"- **Price paid:** {money(o['price'])}")
+    r = str(o.get("receipt") or "").strip()
+    if r:
+        if rel_exists(kit, r):  # escape the label and wrap the path, so spaces and brackets stay one link
+            label = re.sub(r"([\[\]\\])", r"\\\1", os.path.basename(r))
+            r = r.replace("%", "%25").replace("#", "%23").replace("?", "%3F")
+            r = f"[{label}](<{r}>)" if re.search(r"[\s()<>]", r) else f"[{label}]({r})"
+        L.append(f"- **Receipt:** {r}")
+    hw = str(o.get("home_warranty") or "").strip()
+    if hw.lower() in ("none", "no", "n/a", "no home warranty"):
+        L.append("- **Home warranty:** none. Repairs fall to the maker's warranty while it lasts (see the manual), "
+                 "then to you.")
+    elif hw:
+        L.append(f"- **Home warranty:** {hw}. Check what the plan covers before booking a repair yourself.")
+    if o.get("notes"):
+        L.append(f"- {o['notes']}")
+    return L
 
 
 def briefing_md(kit, k, missing):
@@ -141,12 +222,16 @@ def briefing_md(kit, k, missing):
     L += ["## What that tells you", ""]
     if age.get("summary"):
         L.append(f"- **Age:** {age['summary']}")
-    if rc.get("summary"):
-        L.append(f"- **Recalls:** {rc['summary']}")
+    if recall_line(rc):
+        L.append(f"- **Recalls:** {recall_line(rc)}")
     for f in k.get("facts", []):
         s = f.get("source")
         # Only a web address becomes a link; "Manual p. 5" stays plain text.
-        src = (f" ({md_link('source', s)})" if is_url(s) else f" _(Source: {s})_") if s else ""
+        if s and is_url(s):
+            url, rest = split_source(s)
+            src = f" ({md_link('source', url)}" + (f" {rest}" if rest else "") + ")"
+        else:
+            src = f" _(Source: {s})_" if s else ""
         L.append(f"- {f.get('text', '')}{src}")
     L.append("")
 
@@ -176,6 +261,10 @@ def briefing_md(kit, k, missing):
         L.append(f"- Downloaded from: {man['url']}")
     L.append("")
 
+    own = ownership_lines(kit, k.get("ownership"))
+    if own:
+        L += ["## Ownership records", ""] + own + [""]
+
     if k.get("links"):
         L += ["## Useful links", ""] + [f"- {md_link(l.get('label', ''), l.get('url'))}" for l in k["links"]] + [""]
 
@@ -195,7 +284,7 @@ def src_urls(k):
     out = []
     for c in k.get("care", []):
         out += [s.get("source_url") for s in c.get("steps", [])]
-    out += [f.get("source") for f in k.get("facts", [])]
+    out += [split_source(f.get("source"))[0] for f in k.get("facts", [])]
     out += [k.get("manual", {}).get("url"), k.get("recall", {}).get("url")]
     out += (k.get("age", {}).get("source") or []) if isinstance(k.get("age", {}).get("source"), list) else [k.get("age", {}).get("source")]
     return [u for u in out if is_url(u)]
@@ -220,7 +309,7 @@ def briefing_html(kit, k, missing):
                    for f, v, c in facts_rows(k))
     H.append(f"<table>{rows}</table>")
     lines = [x for x in (age.get("summary") and "Age: " + age["summary"],
-                         rc.get("summary") and "Recalls: " + rc["summary"]) if x]
+                         recall_line(rc) and "Recalls: " + recall_line(rc)) if x]
     if lines:
         H.append("<ul>" + "".join(f"<li>{e(x)}</li>" for x in lines) + "</ul>")
     care = next((c for c in k.get("care", []) if rel_exists(kit, c.get("guide"))), None)

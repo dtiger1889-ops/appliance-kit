@@ -1,17 +1,6 @@
 ---
 name: appliance-kit
-description: >-
-  Turns a photo of a home appliance's rating label (the sticker with the model and
-  serial number, usually inside the door, on the back or under the lid) into an
-  appliance kit, a folder holding the label facts, how old the appliance is, a US
-  recall check, the official owner's manual as a PDF and as searchable text, and a
-  plain-words care briefing with a marked-up parts diagram. Use this skill whenever
-  someone sends a photo of an appliance label, model plate, service tag or serial
-  sticker, or asks how old their dishwasher, washer, dryer, fridge, range, microwave
-  or water heater is, where its manual is, whether it is recalled, or how to clean its
-  filter, even if they don't say "kit". Do NOT use for repairs beyond owner care
-  (wiring, gas, water lines, opening panels), for ordering parts, or for electronics
-  and vehicles.
+description: "Use for home-appliance label/model-plate/service-tag/serial-sticker photos, or questions about appliance age, manuals, recalls, or filter cleaning, even without \"kit\". Creates an appliance kit. Do NOT use for repairs beyond owner care (wiring, gas, water lines, opening panels), ordering parts, electronics, or vehicles."
 ---
 
 # Appliance kit
@@ -24,7 +13,7 @@ Most people who send a label photo are not technical: they want to know what the
 
 - `briefing.md` (plain-words briefing), `briefing.html` + `briefing.pdf` (one printable page)
 - `kit.json`: every fact with where it came from (schema: `references/kit-schema.md`)
-- `label/` photos; `manual/` original PDF, `manual.md`, `pages/*.png`; `diagrams/` parts diagram + marked-up care guide
+- `label/` photos; `manual/` original PDF, `manual.md`, `pages/*.png`; `diagrams/` parts diagram + marked-up care guide; `records/` a receipt photo, if the person sends one
 
 Plus `Appliances/index.md`, a list of every kit made so far.
 
@@ -67,7 +56,7 @@ Look at the photo yourself. Write down every field you can read: brand or maker,
 
 ### 3. Recalls
 
-`recall_check.py --model <M> --serial <S> --brand <B> --type <type>` asks the US CPSC recall database and, for each recall naming the model, reports `covered`, `not covered` or `unclear` (range text it couldn't parse: read `description` yourself and decide). In linked mode, web-fetch `https://www.saferproducts.gov/RestWebServices/Recall?format=json&RecallDescription=<stem>`, shortening the model one character at a time (GSD5560G00SS, GSD5560G00S ... GSD5560G) until a match or 5 characters.
+`recall_check.py --model <M> --serial <S> --brand <B> --type <type>` asks the US CPSC recall database and, for each recall naming the model, reports `covered`, `not covered` or `unclear` (range text it couldn't parse: read `description` yourself and decide). In linked mode, web-fetch `https://www.saferproducts.gov/RestWebServices/Recall?format=json&RecallDescription=<stem>`, shortening the model one character at a time (GSD5560G00SS, GSD5560G00S ... GSD5560G) and keeping every recall found down to the series, since a notice may name only the series; go shorter (to 5 characters) only if nothing matched.
 
 Covered: it leads the chat reply and the briefing (hazard, what to do, phone or link). No match: write "no US recall found for this model", never "it's safe".
 
@@ -85,11 +74,13 @@ Pick the routine job owners most need: dishwasher filter; washer filter or door 
 
 - Get a parts diagram showing those parts: a parts site (PartSelect, AppliancePartsPros, RepairClinic, Sears PartsDirect) or a manual page image. Save it in `diagrams/`.
 - Look at it, pick rings, outlines and numbered badges, write the steps as a spec (format: `scripts/annotate_diagram.py` docstring), then `annotate_diagram.py <spec.json> <kit>/diagrams/<job>-guide.png`. Open the PNG and check each ring sits on its part.
-- **Every step names its source** (a manual page like "Manual p. 11", or a named site), because an unsourced step can't be checked and may be wrong for this model. Unsourceable step: leave it out.
+- **Every step names its source** (a manual page like "Manual p. 11", or a named site), because an unsourced step can't be checked and may be wrong for this model. Unsourceable step: leave it out. "Manual p. N" means the page number printed on the manual page; when the PDF page differs, write "Manual p. N (PDF page M)".
 - Owner care only. Anything that opens panels or touches wiring, gas or water lines becomes "call for service" with the reason.
 - No diagram: write the steps anyway; the briefing lists the diagram as missing.
 
 ### 6. Build and report
+
+**Ownership records.** Put anything the person already told you about getting it (when, where and for how much, the receipt, a home warranty plan, or that it came with the home) in `kit.json` `ownership`, because an insurance or warranty claim may ask for them. A receipt photo goes in `<kit>/records/`. Never guess a date or price, and never chase one: "came with the home" and "unknown" are full answers.
 
 Write `<kit>/kit.json` (schema `references/kit-schema.md`, tone `references/briefing-style.md`), then `build_kit.py render <kit>`. It writes the briefing, printable page and index, and adds anything still absent to Missing. If it lists care steps with no source, fix them and render again. In a chat sandbox, `build_kit.py zip <kit>` and offer the zip.
 
@@ -98,6 +89,7 @@ Chat reply, about 10 lines at most:
 2. Age and recall, one line each (a covered recall goes first).
 3. The top care tip in one line, pointing to the guide picture.
 4. What's in the folder; each Missing item with its one thing to try.
+5. Only when `ownership` is empty: one optional line offering to record when they got it and what they paid (or that it came with the home) for insurance, plus a receipt photo if they have one. Ask once; no answer is fine.
 
 ### 7. Add-ons
 

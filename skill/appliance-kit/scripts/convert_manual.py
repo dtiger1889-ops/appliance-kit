@@ -34,20 +34,31 @@ def main():
     lines = [f"# {title}", "",
              f"Converted from `{os.path.basename(a.pdf)}` ({doc.page_count} pages). "
              "Each page's text is followed by a picture of the page; when the two disagree, trust the picture.", ""]
-    for i, page in enumerate(doc, 1):
-        n = str(i).zfill(width)
-        img = f"page-{n}.png"
-        page.get_pixmap(dpi=a.dpi).save(os.path.join(pages_dir, img))
-        text = page.get_text().strip()
-        lines += [f"<!-- page {i} -->", f"## Page {i}", ""]
-        if len(text) < 40:
-            image_only.append(i)
-            lines += ["_This page is mostly pictures or a scan; read the image below._", ""]
-        if text:
-            lines += [text, ""]
-        lines += [f"![Page {i}](pages/{img})", ""]
-    count = doc.page_count
-    doc.close()
+    staged = []
+    try:
+        for i, page in enumerate(doc, 1):
+            n = str(i).zfill(width)
+            img = f"page-{n}.png"
+            final = os.path.join(pages_dir, img)
+            temp = final + ".part"
+            staged.append((temp, final))
+            page.get_pixmap(dpi=a.dpi).save(temp, output="png")
+            text = page.get_text().strip()
+            lines += [f"<!-- page {i} -->", f"## Page {i}", ""]
+            if len(text) < 40:
+                image_only.append(i)
+                lines += ["_This page is mostly pictures or a scan; read the image below._", ""]
+            if text:
+                lines += [text, ""]
+            lines += [f"![Page {i}](pages/{img})", ""]
+        count = doc.page_count
+        for temp, final in staged:
+            os.replace(temp, final)
+    finally:
+        doc.close()
+        for temp, _ in staged:
+            if os.path.exists(temp):
+                os.remove(temp)
     md = os.path.join(a.out_dir, "manual.md")
     with open(md, "w", encoding="utf-8") as f:
         f.write("\n".join(lines))

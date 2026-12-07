@@ -124,7 +124,7 @@ def _decode_whirlpool(brand, serial, hint_year, cur):
             "then a sequence number.")
     res = _result(brand, "Whirlpool", serial, rule=rule, source=src)
     for n in (1, 2):
-        m = re.match(r"^([A-Z]{%d})([0-9XA-F])(\d{2})" % n, serial)
+        m = re.match(r"^([A-Z]{%d})([0-9XA-F])(\d{2})(?=\d)" % n, serial)  # a numeric sequence must follow
         if m and 1 <= int(m.group(3)) <= 53 and m.group(2) in WHIRLPOOL_YEARS:
             year = WHIRLPOOL_YEARS[m.group(2)]
             if year > cur:

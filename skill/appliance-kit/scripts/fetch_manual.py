@@ -15,6 +15,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import urllib.parse
 import urllib.request
 
@@ -38,6 +39,18 @@ def model_patterns(model):
     return sorted(pats, key=len, reverse=True)
 
 
+def found_patterns(model, raw_text):
+    text = raw_text.upper().replace("-", "")
+    forms = (re.sub(r"\s+", " ", text), re.sub(r"\s+", "", text))
+    found = []
+    for pattern in model_patterns(model):
+        bounded = (r"(?<!\d)" if pattern[:1].isdigit() else "") + re.escape(pattern)
+        bounded += r"(?!\d)" if pattern[-1:].isdigit() else ""
+        if any(re.search(bounded, form) for form in forms):
+            found.append(pattern)
+    return found
+
+
 def safe_name(s):
     return re.sub(r'[<>:"/\\|?*]+', "", s).strip() or "manual"
 
@@ -52,6 +65,7 @@ def main():
     os.makedirs(a.out_dir, exist_ok=True)
 
     out = {"url": a.url, "path": None, "pages": 0, "found": [], "verdict": "failed", "error": None}
+    tmp = None
     try:
         req = urllib.request.Request(a.url, headers={"User-Agent": UA, "Accept": "application/pdf,*/*"})
         with urllib.request.urlopen(req, timeout=120) as r:
@@ -65,25 +79,34 @@ def main():
             if not base.lower().endswith(".pdf"):
                 base += ".pdf"
             path = os.path.join(a.out_dir, base)
-            with open(path, "wb") as f:
+            # Checked under a temporary name, so a bad candidate never replaces a good manual.
+            fd, tmp = tempfile.mkstemp(dir=a.out_dir, suffix=".part")
+            with os.fdopen(fd, "wb") as f:
                 f.write(data)
-            import pymupdf
-            doc = pymupdf.open(path)
-            out["pages"] = doc.page_count
-            text = re.sub(r"[\s\-]", "", "".join(p.get_text() for p in doc)).upper()
-            doc.close()
-            out["found"] = [p for p in model_patterns(a.model) if p in text]
+            try:
+                import pymupdf
+                with pymupdf.open(tmp) as doc:
+                    out["pages"] = doc.page_count
+                    text = "\n".join(p.get_text() for p in doc)
+            except Exception:
+                os.remove(tmp)
+                raise
+            out["found"] = found_patterns(a.model, text)
             if out["found"]:
+                os.replace(tmp, path)
                 out["verdict"] = "ok"
                 out["path"] = path
             else:
                 bad = path + ".unverified"
-                os.replace(path, bad)
+                os.replace(tmp, bad)
                 out["path"] = bad
                 out["verdict"] = "wrong-model"
                 out["error"] = "The PDF does not mention this model or its series."
     except Exception as e:
         out["error"] = f"{type(e).__name__}: {e}"
+    finally:
+        if tmp and os.path.exists(tmp):
+            os.remove(tmp)
     json.dump(out, sys.stdout, indent=2)
     print()
 

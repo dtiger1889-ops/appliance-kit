@@ -12,4 +12,6 @@ Write for someone tired, holding a phone, who has never opened the manual.
 - **Warranty runs from the purchase date, not the build date.** Give the warranty length the manual states; say it has ended only if the person told you when they bought it. Otherwise say what proof the maker asks for (usually the receipt).
 - **No alarm, no hedging stack.** A recall that applies is stated plainly with what to do. One that doesn't is one line.
 
-Section order is fixed by `build_kit.py`: label, what that tells you, care, manual, links, Missing, sources.
+- **Ownership records are the person's, not a chore.** Ask once; "it came with the house" or "I don't know" is a full answer, never a gap to chase. With a known purchase date for a new appliance you may say whether the maker's warranty has ended; a used or second-hand one dates from the first buyer's purchase, so don't count from theirs.
+
+Section order is fixed by `build_kit.py`: label, what that tells you, care, manual, ownership records, links, Missing, sources.

@@ -6,6 +6,7 @@ Take a photo of the sticker on your appliance (the one with the model and serial
 - whether it's been recalled in the US
 - the official owner's manual, as the original PDF and as searchable text
 - a short, plain guide to looking after it, with a marked-up picture showing exactly where to clean
+- if you want, a record of when you got it, what you paid, the receipt and any home warranty
 
 Everything lands in one folder you can keep.
 
@@ -21,7 +22,7 @@ Use the skill-upload route if Skills and code execution are available for your a
 
 1. Download **appliance-kit.zip** from the [latest release](../../releases/latest). Don't unzip it.
 2. Open Claude in a web browser at [claude.ai](https://claude.ai) and sign in.
-3. Go to **Settings > Capabilities** and turn on **Code execution and file creation**.
+3. Go to **Settings > Capabilities** and turn on **Code execution and file creation** (called **Create and edit files** in newer versions of the settings page).
 4. Go to **Customize > Skills**, tap **+**, then **+ Create skill**, then **Upload a skill**. Choose the **appliance-kit.zip** file you downloaded.
 5. Start a new chat. Take a photo of the sticker and send it with a message like:
 
@@ -70,9 +71,32 @@ Appliances/
     label/                       your photos
     manual/                      the original PDF, manual.md and page pictures
     diagrams/                    the parts diagram and the marked-up care guide
+    records/                     a photo of the receipt, if you send one
 ```
 
-If something can't be found (a blurry photo, a brand whose dates aren't decoded, a manual that isn't online), you still get the folder, with a **Missing** list saying what's absent and the one thing to try.
+## Use your finished kit
+
+1. Open `briefing.md` first. It has the appliance details, age, recall result, care steps and any ownership records you supplied. Check the model and serial number against your sticker.
+2. For a page to keep by the appliance, open and print `briefing.pdf`. If the PDF could not be made, open `briefing.html` in a browser and print that. Ownership records appear only in `briefing.md`, so use that file when looking for a receipt or purchase details.
+3. For the full instructions, open the original PDF in `manual/`. Use `manual.md` to search the converted text. Each care step in the briefing names a manual page or another source you can check.
+
+If something can't be found (a blurry photo, a brand whose dates aren't decoded, a manual that isn't online), you still get the folder, with a **Missing** list saying what's absent and the one thing to try. If the manual is linked rather than saved, download it from that link and send the PDF back in the same chat. Ask the assistant to add it to the kit and refresh the briefing.
+
+Read the recall result as a lookup result: "no US recall found for this model" does not mean the appliance is safe. If a recall covers your appliance, its hazard and next steps lead the briefing. If coverage is unclear, the result needs checking against the recall notice.
+
+## Why keep the receipt with the kit
+
+If a fire, a flood or a break-in ever means an insurance claim, the insurer will ask what you owned and what it was worth. That's a hard question to answer from memory on a bad day. A home inventory answers it: the Texas Department of Insurance suggests photos of each room and the serial numbers of appliances and electronics ([its home inventory tips](https://www.tdi.texas.gov/tips/home-inventory.html)), and a receipt adds what you paid and when. The kit already holds the label photos and the serial number, so a few more facts finish the record.
+
+Tell the assistant, in the same chat or later, any of these and it adds an **Ownership records** section to the briefing:
+
+- when and where you got it, and what you paid
+- a photo of the receipt (it's saved in `records/`), or where the receipt lives, like "the order email from the store"
+- whether you have a home warranty plan, and its name and phone number
+
+None of it is required. If the appliance came with your home, or you just don't know, say so: that is a complete answer, and the kit won't ask again or list it as missing. A receipt for a new appliance also helps with the maker's warranty, which usually runs from the day it was first bought new, not the day it was built (your manual gives the exact terms).
+
+The same page suggests keeping the inventory away from home, with family or in cloud storage, so keep a copy of the folder there too.
 
 ## What it covers, and what it doesn't
 
